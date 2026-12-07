@@ -1,0 +1,8 @@
+build/
+.venv/
+__pycache__/
+.pytest_cache/
+server/neucore*.so
+.DS_Store
+web/js/ion-token.local.js
+private-notes/

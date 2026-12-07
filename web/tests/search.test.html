@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>search.js tests</title>
+<style>body{font:14px/1.5 monospace;padding:16px} .fail{color:#b00} .pass{color:#070}</style></head>
+<body>
+<h1>search.js tests</h1>
+<pre id="out">running...</pre>
+<script type="module">
+const out = document.getElementById("out");
+const lines = [];
+let failed = 0;
+function check(name, ok) {
+  if (!ok) failed++;
+  lines.push(`<span class="${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span> ${name}`);
+}
+try {
+  const { findBuildings } = await import("../js/search.js");
+  const m = [
+    { id: 0, code: "SL", name: "Snell Library" },
+    { id: 13, code: "SN", name: "Snell Engineering Center" },
+    { id: 8, code: "ISEC", name: "Interdisciplinary Science and Engineering Complex" },
+    { id: 2, code: "EL", name: "Ell Hall" },
+    { id: 22, code: "WV-G", name: "West Village G" },
+  ];
+  check('"SL" -> SL first', findBuildings("SL", m)[0]?.code === "SL");
+  check('"  sl " -> SL first', findBuildings("  sl ", m)[0]?.code === "SL");
+  check('"snell" -> SL first, SN second', findBuildings("snell", m).map(b => b.code).join() === "SL,SN");
+  check('"isec" -> ISEC', findBuildings("isec", m)[0]?.code === "ISEC");
+  check('"science" -> ISEC', findBuildings("science", m)[0]?.code === "ISEC");
+  check('"wv" -> WV-G by code prefix', findBuildings("wv", m)[0]?.code === "WV-G");
+  check('"e" -> EL (code prefix) before name matches', findBuildings("e", m)[0]?.code === "EL");
+  check('"zzz" -> nothing', findBuildings("zzz", m).length === 0);
+  check('"" -> nothing', findBuildings("", m).length === 0);
+  check('"   " -> nothing', findBuildings("   ", m).length === 0);
+} catch (e) {
+  failed++;
+  lines.push(`<span class="fail">FAIL</span> could not load search.js: ${e.message}`);
+}
+lines.push(failed ? `\n${failed} FAILED` : "\nALL PASS");
+out.innerHTML = lines.join("\n");
+document.title = failed ? "FAIL" : "PASS";
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>walk.js tests</title>
+<style>body{font:14px/1.5 monospace;padding:16px} .fail{color:#b00} .pass{color:#070}</style></head>
+<body>
+<h1>walk.js tests</h1>
+<pre id="out">running...</pre>
+<script type="module">
+const out = document.getElementById("out");
+const lines = [];
+let failed = 0;
+const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
+function check(name, ok) {
+  if (!ok) failed++;
+  lines.push(`<span class="${ok ? "pass" : "fail"}">${ok ? "PASS" : "FAIL"}</span> ${name}`);
+}
+try {
+  const { buildIndex, blocked, moveDelta, step, findFreeSpot, WALK_SPEED, RUN_SPEED, RADIUS } =
+    await import("../js/walk.js");
+
+  // One 10 m square building at (0..10, 0..10), counter-clockwise.
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const far = [[500, 500], [510, 500], [510, 510], [500, 510]];
+  const index = buildIndex([square, far]);
+
+  check("inside a building is blocked", blocked(index, 5, 5, RADIUS));
+  check("open ground is not blocked", !blocked(index, 20, 20, RADIUS));
+  check("closer than the radius to a wall is blocked", blocked(index, 10 + RADIUS / 2, 5, RADIUS));
+  check("just past the radius is free", !blocked(index, 10 + RADIUS + 0.05, 5, RADIUS));
+  check("a far building is still found", blocked(index, 505, 505, RADIUS));
+
+  // Movement: yaw 0 looks east, yaw PI/2 looks north.
+  let [dx, dy] = moveDelta(0, { forward: 1, right: 0, run: false }, 1);
+  check("forward at yaw 0 walks east at walking speed", near(dx, WALK_SPEED) && near(dy, 0));
+  [dx, dy] = moveDelta(0, { forward: 0, right: 1, run: false }, 1);
+  check("right at yaw 0 walks south", near(dx, 0) && near(dy, -WALK_SPEED));
+  [dx, dy] = moveDelta(Math.PI / 2, { forward: 1, right: 0, run: true }, 1);
+  check("forward at yaw 90 runs north", near(dx, 0, 1e-9) && near(dy, RUN_SPEED));
+  [dx, dy] = moveDelta(0, { forward: 1, right: 1, run: false }, 1);
+  check("diagonal is no faster than straight", near(Math.hypot(dx, dy), WALK_SPEED));
+  [dx, dy] = moveDelta(0, { forward: 0.5, right: 0, run: false }, 1);
+  check("half a joystick push walks at half speed", near(dx, WALK_SPEED / 2));
+  [dx, dy] = moveDelta(0, { forward: 0, right: 0, run: false }, 1);
+  check("no input, no movement", dx === 0 && dy === 0);
+
+  // Stepping and sliding.
+  let p = step(index, [20, 20], [1, 1], RADIUS);
+  check("free step moves fully", near(p[0], 21) && near(p[1], 21));
+  p = step(index, [12, 5], [-3, 1], RADIUS);
+  check("walking into a wall slides along it", near(p[0], 12) && near(p[1], 6));
+  p = step(index, [5, 12], [1, -3], RADIUS);
+  check("sliding works on the other axis too", near(p[0], 6) && near(p[1], 12));
+  p = step(index, [12, 12], [-3, -3], RADIUS);
+  check("walking into a corner never ends inside the wall", !blocked(index, p[0], p[1], RADIUS));
+
+  // Start spot.
+  const spot = findFreeSpot(index, 5, 5, RADIUS);
+  check("a free start spot is found outside the building",
+        spot && !blocked(index, spot[0], spot[1], RADIUS) && Math.hypot(spot[0] - 5, spot[1] - 5) < 12);
+  // Tree trunks are solid circles.
+  const withTree = buildIndex([square], undefined, [[30, 30, 0.35]]);
+  check("standing in a trunk is blocked", blocked(withTree, 30, 30, RADIUS));
+  check("touching a trunk is blocked", blocked(withTree, 30 + 0.35 + RADIUS - 0.05, 30, RADIUS));
+  check("a step past a trunk is free", !blocked(withTree, 30 + 0.35 + RADIUS + 0.05, 30, RADIUS));
+  const slid = step(withTree, [28, 30.2], [2, 0], RADIUS);
+  check("walking into a trunk never ends inside it", !blocked(withTree, slid[0], slid[1], RADIUS));
+  check("buildings still block with trees in the index", blocked(withTree, 5, 5, RADIUS));
+
+  // Joystick: pixel offset of the knob -> forward/right push from -1 to 1.
+  const { stickVector, headingOf } = await import("../js/walk.js");
+  let v = stickVector(0, -45, 45);
+  check("knob pushed up is full forward", near(v.forward, 1) && near(v.right, 0));
+  v = stickVector(45, 0, 45);
+  check("knob pushed right is full right", near(v.right, 1) && near(v.forward, 0));
+  v = stickVector(0, 90, 45);
+  check("pushing past the ring is clamped to full", near(v.forward, -1) && near(v.knobY, 45));
+  v = stickVector(2, -2, 45);
+  check("a tiny wobble near the centre does nothing", v.forward === 0 && v.right === 0);
+  v = stickVector(30, -30, 45);
+  check("diagonal push keeps its direction", near(v.forward, v.right) && v.forward > 0.6);
+  // Camera heading in campus terms (yaw 0 = east), from a Three.js view direction.
+  check("camera looking north (-z) is yaw 90", near(headingOf(0, -1), Math.PI / 2));
+  check("camera looking east (+x) is yaw 0", near(headingOf(1, 0), 0));
+
+  const { openHeading } = await import("../js/walk.js");
+  // Standing just east of the square, wanting to face west (into it): turn away.
+  const h = openHeading(index, 14, 5, Math.PI);
+  const openAhead = [2, 5, 10, 20].every((d) => !blocked(index, 14 + Math.cos(h) * d, 5 + Math.sin(h) * d, 0.1));
+  check("facing a wall turns to an open view", openAhead);
+  // In the open the preferred heading is kept.
+  check("an open preferred heading is kept", Math.abs(openHeading(index, 100, 100, 1.0) - 1.0) < 1e-9);
+  const already = findFreeSpot(index, 30, 30, RADIUS);
+  check("an already free spot is kept", already[0] === 30 && already[1] === 30);
+} catch (e) {
+  failed++;
+  lines.push(`<span class="fail">FAIL</span> could not run: ${e.message}`);
+}
+lines.push(failed ? `\n${failed} FAILED` : "\nALL PASS");
+out.innerHTML = lines.join("\n");
+document.title = failed ? "FAIL" : "PASS";
+</script>
+</body>
+</html>

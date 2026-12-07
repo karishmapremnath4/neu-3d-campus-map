@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northeastern 3D Campus</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene" aria-label="3D map of Northeastern University's Boston campus"></div>
+
+  <header class="topbar">
+    <label class="searchbox">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <input id="search" type="search" placeholder="Search a building, e.g. ISEC" autocomplete="off" aria-label="Find a building">
+    </label>
+    <ul id="results" class="results"></ul>
+  </header>
+
+  <div class="round-buttons">
+    <button type="button" id="compass" class="round" title="Point north" aria-label="Point the map north">
+      <span class="needle"><span class="n">N</span></span>
+    </button>
+    <button type="button" id="fullscreen" class="round" title="Full screen" aria-label="Full screen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    </button>
+  </div>
+
+  <aside class="panel">
+    <h1>Northeastern 3D Campus</h1>
+    <p class="sub">Boston. Drag to rotate, scroll or pinch to zoom.</p>
+
+    <form id="route-form" class="route-form">
+      <label class="field"><span>From</span><select id="from"></select></label>
+      <label class="field"><span>To</span><select id="to"></select></label>
+      <label class="field">
+        <span>Route option</span>
+        <select id="mode">
+          <option value="standard">Standard</option>
+          <option value="no_stairs">No stairs</option>
+          <option value="prefer_indoor">Prefer indoor (tunnels)</option>
+        </select>
+      </label>
+      <div class="buttons">
+        <button type="submit">Find route</button>
+        <button type="button" id="clear" class="secondary">Clear</button>
+        <button type="button" id="walk" class="secondary" title="Walk at eye level from the From building">Walk</button>
+      </div>
+    </form>
+
+    <div id="route" class="route" aria-live="polite"></div>
+    <p id="offline" class="offline" hidden>Routes on this page come from a table precomputed by the C++ route engine, so no server is needed.</p>
+
+    <div class="footer">
+      <span>Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></span>
+    </div>
+  </aside>
+
+  <div id="walk-hud" class="walk-hud" hidden>
+    <p class="walk-hint">Joystick or W A S D to move, Shift to run, drag to look around, Esc to leave.</p>
+  </div>
+
+  <div id="joystick" class="joystick" role="application" aria-label="Joystick: drag the knob to move">
+    <span class="chevron up"></span><span class="chevron right"></span>
+    <span class="chevron down"></span><span class="chevron left"></span>
+    <div class="knob"></div>
+  </div>
+  <button type="button" id="stairs" class="pill stairs-toggle" aria-pressed="false" title="Light up every staircase on the map">Stairs</button>
+  <button type="button" id="labels" class="pill names" aria-pressed="true">Names</button>
+  <button type="button" id="tour" class="walk-toggle tour-toggle">Grand Tour</button>
+  <div id="tour-caption" class="tour-caption" hidden aria-live="polite"></div>
+  <button type="button" id="walk-toggle" class="walk-toggle">Walk mode</button>
+
+  <script type="module" src="js/main.js"></script>
+  <script>
+    // Runs even when module scripts are blocked (a page opened as a file) or
+    // the Three.js CDN cannot be reached; main.js sets campusStarted.
+    setTimeout(function () {
+      if (window.campusStarted) return;
+      var why = location.protocol === "file:"
+        ? "Browsers do not run this page from a file. From the project folder, run <code>python3 -m http.server 8000 --directory web</code> and open http://localhost:8000."
+        : "Three.js could not be loaded from cdn.jsdelivr.net. Check the internet connection and reload.";
+      document.getElementById("route").innerHTML = '<p class="note">The map could not start. ' + why + "</p>";
+    }, 5000);
+  </script>
+</body>
+</html>

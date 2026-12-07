@@ -1,0 +1,8 @@
+pybind11==2.13.6
+fastapi==0.115.6
+uvicorn==0.32.1
+httpx==0.28.1
+requests==2.32.3
+shapely==2.0.6
+networkx==3.4.2
+pytest==8.3.4

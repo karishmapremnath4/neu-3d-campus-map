@@ -1,0 +1,376 @@
+:root {
+  --bg: #e9ece6;
+  --ground: #dfe3da;
+  --road: #c4c7c0;
+  --footway: #f4f1e8;
+  --green: #b9d3a1;
+  --building: #d8d4cb;
+  --campus: #c8102e;      /* Northeastern red, for dataset buildings */
+  --route: #1f5fbf;
+  --panel: #fbfbf8;
+  --text: #1d1f1c;
+  --muted: #5c6159;
+  --line: #d3d6cf;
+  --label-bg: rgba(255, 255, 255, 0.92);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181a;
+    --ground: #1d2124;
+    --road: #33383c;
+    --footway: #474c4f;
+    --green: #2c3f2a;
+    --building: #4a4f53;
+    --campus: #d9475c;
+    --route: #5fa8ff;
+    --panel: #202427;
+    --text: #e8eae6;
+    --muted: #a0a6a0;
+    --line: #363b3f;
+    --label-bg: rgba(32, 36, 39, 0.92);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#scene { position: fixed; inset: 0; }
+#scene canvas { display: block; }
+
+.panel {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: 320px;
+  max-height: calc(100% - 240px);  /* stops above the Names button and joystick; scrolls if longer */
+  overflow-y: auto;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+h1 { font-size: 18px; margin: 0; }
+.sub { margin: 2px 0 14px; color: var(--muted); font-size: 13px; }
+
+.field { display: block; margin-bottom: 10px; }
+.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+.field input, .field select {
+  width: 100%;
+  padding: 7px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* Top search bar, centred in the space right of the panel. */
+.topbar {
+  position: fixed;
+  top: 16px;
+  left: max(352px, calc(50% - 220px));
+  width: min(440px, calc(100% - 352px - 84px));
+  z-index: 6;
+}
+.searchbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(18, 22, 26, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+}
+.searchbox svg { width: 18px; height: 18px; flex: none; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: 0.8; }
+.searchbox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+}
+.searchbox input::placeholder { color: rgba(255, 255, 255, 0.65); }
+.searchbox:focus-within { border-color: rgba(255, 255, 255, 0.85); }
+.topbar .results:not(:empty) {
+  margin: 6px 0 0;
+  padding: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+}
+
+/* Round icon buttons, top right. */
+.round-buttons {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 6;
+}
+.round {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(18, 22, 26, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+}
+.round svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.round .needle {
+  position: relative;
+  width: 8px;
+  height: 30px;
+  pointer-events: none;
+  background: linear-gradient(#e0473c 50%, #f1f1ee 50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.round .needle .n {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+}
+#compass { overflow: visible; }
+
+/* Names pill above the joystick. */
+.pill {
+  position: fixed;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(18, 22, 26, 0.68);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+.names { left: 24px; bottom: 166px; }
+.names[aria-pressed="false"] { opacity: 0.6; text-decoration: line-through; }
+.stairs-toggle { left: 24px; bottom: 214px; }
+.stairs-toggle[aria-pressed="true"] { background: #e8902a; border-color: #ffd7a3; color: #1d1f1c; }
+
+
+.walk-toggle.tour-toggle { bottom: 76px; }
+.tour-toggle.on { background: rgba(31, 95, 191, 0.85); }
+.tour-caption {
+  position: fixed;
+  top: 72px;
+  left: max(352px, calc(50% - 220px));
+  width: min(440px, calc(100% - 352px - 84px));
+  padding: 10px 16px;
+  text-align: center;
+  color: #fff;
+  background: rgba(18, 22, 26, 0.72);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+  z-index: 6;
+}
+.tour-caption strong { display: block; font-size: 17px; }
+.tour-caption span { font-size: 13px; opacity: 0.8; }
+.tour-caption[hidden] { display: none; }
+body.walking .tour-toggle, body.walking .topbar, body.walking .tour-caption { display: none; }
+
+.results { list-style: none; margin: -4px 0 10px; padding: 0; }
+.results li button {
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.results li button:hover, .results li button:focus { background: var(--bg); }
+.results .code { font-weight: 600; margin-right: 6px; }
+.results .empty { padding: 6px 8px; color: var(--muted); }
+
+.route-form { border-top: 1px solid var(--line); padding-top: 12px; }
+.buttons { display: flex; gap: 8px; }
+button {
+  font: inherit;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--route);
+  background: var(--route);
+  color: #fff;
+  cursor: pointer;
+}
+button.secondary { background: none; color: var(--text); border-color: var(--line); }
+button.link { background: none; border: 0; padding: 0; color: var(--route); text-decoration: underline; }
+
+.route { margin-top: 12px; }
+.route .distance { font-size: 20px; font-weight: 600; }
+.route .stops { color: var(--muted); font-size: 13px; word-spacing: 2px; }
+.route .note { color: var(--muted); font-size: 13px; }
+.route .stairs { margin: 8px 0 4px; padding: 6px 8px; font-size: 13px; border-radius: 6px; }
+.route .stairs.warn { background: rgba(232, 144, 42, 0.16); border-left: 3px solid #e8902a; }
+.route .stairs.ok { background: rgba(60, 160, 90, 0.14); border-left: 3px solid #3ca05a; }
+
+.offline {
+  margin: 12px 0 0;
+  padding: 8px;
+  font-size: 13px;
+  border-left: 3px solid var(--campus);
+  background: var(--bg);
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.footer a { color: inherit; }
+
+.label {
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--label-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  pointer-events: none;
+  max-width: 130px;      /* full names wrap onto two lines instead of running long */
+  text-align: center;
+  line-height: 1.25;
+}
+.label.picked { border-color: var(--route); color: var(--route); }
+
+/* Walk mode */
+body.walking .panel { display: none; }
+.walk-hud { position: fixed; inset: 0; pointer-events: none; }
+.walk-hud > * { pointer-events: auto; }
+.walk-hint {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  max-width: 360px;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* Joystick: always in the bottom-left corner. */
+.joystick {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(40, 46, 52, 0.45), rgba(18, 22, 26, 0.62));
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 0 0 6px rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(4px);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  z-index: 5;
+}
+.joystick.held { cursor: grabbing; border-color: rgba(255, 255, 255, 0.9); }
+.joystick .chevron {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid rgba(255, 255, 255, 0.75);
+  border-left: 2px solid rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+.chevron.up    { left: 58px; top: 12px;  transform: rotate(45deg); }
+.chevron.right { right: 12px; top: 58px; transform: rotate(135deg); }
+.chevron.down  { left: 58px; bottom: 12px; transform: rotate(225deg); }
+.chevron.left  { left: 12px; top: 58px;  transform: rotate(-45deg); }
+.joystick .knob {
+  position: absolute;
+  left: 36px;
+  top: 36px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ffffff, #d5dbe0 55%, #aeb6bd);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease-out;  /* spring back on release */
+  pointer-events: none;
+}
+.joystick.held .knob { transition: none; }
+
+.walk-toggle {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  background: rgba(18, 22, 26, 0.68);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+@media (pointer: coarse) {
+  .walk-hint { display: none; }
+}
+#scene canvas { touch-action: none; }
+
+@media (max-width: 640px) {
+  /* The panel covers the bottom of a phone screen in the overview. */
+  body:not(.walking) .joystick { display: none; }
+  body:not(.walking) .walk-toggle { bottom: calc(48% + 12px); }
+  body:not(.walking) .walk-toggle.tour-toggle { bottom: calc(48% + 64px); }
+  body:not(.walking) .names { bottom: calc(48% + 12px); }
+  body:not(.walking) .stairs-toggle { bottom: calc(48% + 60px); }
+  .topbar, .tour-caption { left: 12px; width: auto; right: 68px; }
+  .round-buttons { top: 12px; right: 12px; }
+  .topbar { top: 12px; }
+  .panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 48%;
+    border-radius: 10px 10px 0 0;
+    border-width: 1px 0 0;
+  }
+  .route-form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .route-form .field:nth-child(3), .route-form .buttons { grid-column: 1 / -1; }
+}
