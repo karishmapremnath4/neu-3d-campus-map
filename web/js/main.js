@@ -101,6 +101,8 @@ function panWithJoystick(dt) {
   controls.target.add(move);
 }
 let walkLabels = null;
+let ui = null;
+const guideDir = new THREE.Vector3();
 let tour = null;
 
 // ---- compass and full screen ---------------------------------------------------
@@ -158,6 +160,8 @@ function animate(now) {
   if (walk?.active) {
     walk.update(dt);
     walkLabels?.(walk.position);
+    camera.getWorldDirection(guideDir);
+    ui?.walkGuide(walk.position, headingOf(guideDir.x, guideDir.z));
   } else if (flight) {
     const t = Math.min(1, (now - flight.t0) / (flight.duration ?? 700));
     const k = t * t * (3 - 2 * t);
@@ -193,7 +197,7 @@ async function start() {
   camera.position.copy(mid).add(new THREE.Vector3(-380, 520, 520));
   controls.update();  // aim the camera now, not only once the render loop starts
 
-  const ui = setupUI({ scene, markers: campus.markers, campusView, flyTo });
+  ui = setupUI({ scene, markers: campus.markers, campusView, flyTo });
   // For close-up checks: http://localhost:8000/?debug exposes the camera.
   if (new URLSearchParams(location.search).has("debug")) window.campusDebug = { camera, controls, campus, THREE };
 
@@ -207,6 +211,9 @@ async function start() {
     const start = markerById.get(from ?? 0);
     const goal = to === null ? null : markerById.get(to);
     const facing = goal ? Math.atan2(goal.y - start.y, goal.x - start.x) : undefined;
+    // With From and To chosen, walking comes with directions: find the route
+    // first if it is not already on the map.
+    if (from !== null && to !== null && from !== to && !ui.hasRouteTo(from, to)) ui.findRoute();
     walk.enter(start.x, start.y, facing);
   }
   document.getElementById("walk").addEventListener("click", startWalk);

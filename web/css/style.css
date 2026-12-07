@@ -276,10 +276,42 @@ button.link { background: none; border: 0; padding: 0; color: var(--route); text
 body.walking .panel { display: none; }
 .walk-hud { position: fixed; inset: 0; pointer-events: none; }
 .walk-hud > * { pointer-events: auto; }
+/* Walking directions, top centre while walking. */
+.walk-guide {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 260px;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 10px 16px 10px 12px;
+  color: #fff;
+  background: rgba(18, 22, 26, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+}
+.guide-arrow {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--route);
+  clip-path: polygon(50% 0, 100% 55%, 66% 55%, 66% 100%, 34% 100%, 34% 55%, 0 55%);
+  transition: transform 0.12s linear;
+}
+.walk-guide.arrived .guide-arrow { background: #3ca05a; clip-path: circle(45%); }
+.guide-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.guide-text strong { font-size: 17px; }
+.guide-text span { font-size: 13px; opacity: 0.85; }
 .walk-hint {
   position: absolute;
-  top: 16px;
-  left: 16px;
+  bottom: 80px;            /* above Exit walk, clear of the directions box */
+  top: auto;
+  right: 24px;
   max-width: 360px;
   margin: 0;
   padding: 8px 10px;

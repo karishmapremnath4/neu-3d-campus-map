@@ -148,6 +148,61 @@ export function setupUI({ scene, markers, campusView, flyTo }) {
     $("route").innerHTML = html;
   }
 
+  // ---- walking directions helpers -------------------------------------------
+  const OFF_ROUTE = 20, ARRIVED = 12, LOOK_AHEAD = 12;  // meters
+  let pathCache = null;
+  // The route as one line in travel order, with the distance along it, scaled
+  // so "meters left" matches the dataset distance rather than the drawn line.
+  function routePath() {
+    if (!shownRoute || shownRoute.buildings.length < 2) return null;
+    if (pathCache?.route === shownRoute) return pathCache;
+    const points = [], segOf = [], at = [0];
+    shownRoute.segments.forEach((seg, k) => {
+      seg.points.forEach((p, i) => {
+        if (points.length && i === 0) return;                 // joint already added
+        if (points.length) at.push(at.at(-1) + Math.hypot(p[0] - points.at(-1)[0], p[1] - points.at(-1)[1]));
+        points.push(p);
+        segOf.push(k);
+      });
+    });
+    const total = at.at(-1) || 1;
+    pathCache = { route: shownRoute, points, segOf, at, total, scale: shownRoute.distance / total };
+    return pathCache;
+  }
+  function nearestOnPath(path, [x, y]) {
+    let best = { dist: Infinity };
+    for (let i = 0; i < path.points.length - 1; i++) {
+      const [ax, ay] = path.points[i], [bx, by] = path.points[i + 1];
+      const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len2));
+      const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
+      const dist = Math.hypot(x - px, y - py);
+      if (dist < best.dist) {
+        best = { dist, point: [px, py], at: path.at[i] + t * (path.at[i + 1] - path.at[i]), segment: path.segOf[i + 1] };
+      }
+    }
+    return best;
+  }
+  function pointAt(path, d) {
+    d = Math.min(d, path.total);
+    for (let i = 0; i < path.points.length - 1; i++) {
+      if (path.at[i + 1] >= d) {
+        const t = (d - path.at[i]) / ((path.at[i + 1] - path.at[i]) || 1);
+        const [ax, ay] = path.points[i], [bx, by] = path.points[i + 1];
+        return [ax + (bx - ax) * t, ay + (by - ay) * t];
+      }
+    }
+    return path.points.at(-1);
+  }
+  function setGuide(rel, step, next, left, arrived) {
+    const box = $("walk-guide");
+    box.classList.toggle("arrived", arrived);
+    box.querySelector(".guide-arrow").style.transform = `rotate(${-rel}rad)`;
+    $("guide-step").textContent = step;
+    $("guide-next").textContent = next;
+    $("guide-left").textContent = left;
+  }
+
   // Does the route have stairs, where, and what does avoiding them cost?
   // Only what the dataset records: building entrance steps are not in it.
   function stairsSummary(route, mode, escape) {
@@ -259,6 +314,41 @@ export function setupUI({ scene, markers, campusView, flyTo }) {
     selected() {
       return { from: $("from").value === "" ? null : Number($("from").value),
                to: $("to").value === "" ? null : Number($("to").value) };
+    },
+    // Walking directions: an arrow toward the next point on the route, the
+    // next building, and the distance left. position is [x, y] in campus
+    // meters, yaw the view direction (0 = east, counter-clockwise).
+    walkGuide(position, yaw) {
+      const box = $("walk-guide");
+      const path = routePath();
+      if (!walking || !path) { box.hidden = true; return; }
+      box.hidden = false;
+      const near = nearestOnPath(path, position);
+      const offRoute = near.dist > OFF_ROUTE;
+      const remaining = Math.max(0, (path.total - near.at) * path.scale);
+      const end = path.points[path.points.length - 1];
+      if (remaining < ARRIVED || Math.hypot(end[0] - position[0], end[1] - position[1]) < ARRIVED) {
+        setGuide(0, `You have arrived at ${byId.get(shownRoute.buildings.at(-1)).name}`, "", "", true);
+        return;
+      }
+      const target = offRoute ? near.point : pointAt(path, near.at + LOOK_AHEAD);
+      const bearing = Math.atan2(target[1] - position[1], target[0] - position[0]);
+      let rel = bearing - yaw;
+      rel = Math.atan2(Math.sin(rel), Math.cos(rel));          // -PI..PI, positive = to the left
+      const deg = Math.abs(rel) * 180 / Math.PI;
+      const side = rel > 0 ? "left" : "right";
+      const step = offRoute ? "Off the route: follow the arrow back"
+        : deg < 25 ? "Go straight" : deg < 60 ? `Bear ${side}` : deg < 150 ? `Turn ${side}` : "Turn around";
+      const seg = shownRoute.segments[near.segment];
+      const next = `Toward ${byId.get(seg.to).name}${seg.stairs ? " (stairs on this part)" : ""}`;
+      const minutes = Math.max(1, Math.round(remaining / WALK_SPEED / 60));
+      setGuide(rel, step, next, `${Math.round(remaining)} m left, about ${minutes} min`, false);
+    },
+    hasRouteTo(from, to) {
+      return !!shownRoute && shownRoute.buildings[0] === from && shownRoute.buildings.at(-1) === to;
+    },
+    findRoute() {
+      $("route-form").requestSubmit();
     },
     setWalking(on) {
       walking = on;

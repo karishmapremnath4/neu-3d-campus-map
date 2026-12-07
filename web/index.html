@@ -67,6 +67,14 @@
 
   <div id="walk-hud" class="walk-hud" hidden>
     <p class="walk-hint">Joystick or W A S D to move, Shift to run, drag to look around, Esc to leave.</p>
+    <div id="walk-guide" class="walk-guide" hidden aria-live="polite">
+      <div class="guide-arrow" aria-hidden="true"></div>
+      <div class="guide-text">
+        <strong id="guide-step"></strong>
+        <span id="guide-next"></span>
+        <span id="guide-left"></span>
+      </div>
+    </div>
   </div>
 
   <div id="joystick" class="joystick" role="application" aria-label="Joystick: drag the knob to move">
